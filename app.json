@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "FindIt",
+    "slug": "findit",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "findit",
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-router"],
+    "web": { "output": "single" }
+  }
+}
