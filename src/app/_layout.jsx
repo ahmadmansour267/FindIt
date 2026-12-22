@@ -5,11 +5,12 @@ import { ReportsProvider } from "../data/ReportsContext";
 import { SessionContext } from "../data/SessionContext";
 
 export default function RootLayout() {
-    const [session, setSession] = useState("welcome");
+    const [account, setAccount] = useState(null);
+    const [session, changeScreen] = useState("welcome");
 
     return (
-        <SessionContext.Provider value={{ setSession }}>
-            <ReportsProvider>
+        <SessionContext.Provider value={{ user:account?.user,token:account?.token,setSession(screen){setAccount(null);changeScreen(screen)},signIn(data){setAccount(data);changeScreen("signedIn")} }}>
+            <ReportsProvider key={account?.user.id || "guest"}>
                 <StatusBar style="light" />
                 <Stack screenOptions={{
                     headerStyle: { backgroundColor: "#203B35" },
@@ -22,6 +23,7 @@ export default function RootLayout() {
                     </Stack.Protected>
                     <Stack.Protected guard={session === "login"}>
                         <Stack.Screen name="login" options={{ title: "Login" }} />
+                        <Stack.Screen name="register" options={{title:"Register"}} />
                     </Stack.Protected>
                     <Stack.Protected guard={session === "signedIn"}>
                         <Stack.Screen name="home" options={{ title: "Campus reports" }} />
@@ -35,3 +37,4 @@ export default function RootLayout() {
         </SessionContext.Provider>
     );
 }
+

@@ -3,7 +3,7 @@ import { categories, statuses } from "./reports";
 
 export const loginSchema = z.object({
     email: z.email("Enter a valid email address."),
-    password: z.string().min(6, "Use at least 6 characters for the password.")
+    password: z.string().min(8, "Use at least 8 characters for the password.")
 });
 
 export const reportSchema = z.object({
@@ -18,6 +18,4 @@ export const reportSchema = z.object({
     )
 });
 
-export const savedReportsSchema = z.array(reportSchema.extend({
-    id: z.string().min(1)
-}));
+

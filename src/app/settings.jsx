@@ -7,7 +7,7 @@ import { screenStyles } from "../components/screenStyles";
 import { SessionContext } from "../data/SessionContext";
 
 export default function SettingsScreen() {
-    const { setSession } = useContext(SessionContext);
+    const { setSession,user } = useContext(SessionContext);
 
     function logout() {
         setSession("login");
@@ -20,11 +20,12 @@ export default function SettingsScreen() {
                 <Text style={screenStyles.cardTitle}>About FindIt</Text>
                 <Text style={screenStyles.body}>
                     FindIt helps Haigazian University students report and find lost belongings on campus.
-                    Reports are saved on this device.
+                    Reports are visible to all signed-in students.
                 </Text>
             </View>
-            <AppButton text="Log Out" onPress={logout} />
+            <Text style={screenStyles.subtitle}>Signed in as {user?.email}</Text><AppButton text="Log Out" onPress={logout} />
             <AppButton text="Back to Reports" secondary onPress={() => router.dismissTo("/home")} />
         </AppScreen>
     );
 }
+
