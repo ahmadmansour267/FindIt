@@ -1,76 +1,77 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { initialReports } from "./reports";
-import { savedReportsSchema } from "./validation";
-
-const ReportsContext = createContext(null);
-const STORAGE_KEY = "FINDIT_REPORTS";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
+import { SessionContext } from "./SessionContext";
+import { request } from "./api";
+const Reports = createContext(null);
+export const useReports = () => useContext(Reports);
 
 export function ReportsProvider({ children }) {
-    const [reports, setReports] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState("");
-    const writing = useRef(false);
-
-    function loadReports() {
-        AsyncStorage.getItem(STORAGE_KEY)
-            .then((savedReports) => {
-                // Only use the sample reports on the first run. An empty array is saved data.
-                const loadedReports = savedReports === null
-                    ? initialReports
-                    : savedReportsSchema.parse(JSON.parse(savedReports));
-                setReports(loadedReports);
-            })
-            .catch(() => setLoadError("Could not load the saved reports. Please try again."))
-            .finally(() => setLoading(false));
+  const { user, token, setSession } = useContext(SessionContext);
+  const [reports, setReports] = useState([]);
+  const [loading, setLoading] = useState(!!token);
+  const [loadError, setError] = useState("");
+  const [revision, refresh] = useState(0);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    let current = true;
+    if (token) {
+      setLoading(true);
+      setError("");
+      request("/reports", "GET", undefined, token)
+        .then((data) => {
+          if (current) setReports(data.reports);
+        })
+        .catch((e) => {
+          if (!current) return;
+          if (e.status === 401) setSession("login");
+          else setError(e.message);
+        })
+        .finally(() => {
+          if (current) setLoading(false);
+        });
     }
+    return () => {
+      current = false;
+      active.current = false;
+    };
+  }, [token, revision, setSession]);
 
-    function retryLoad() {
-        setLoadError("");
-        setLoading(true);
-        loadReports();
+  async function save(method, id = "", values = undefined) {
+    try {
+      const { report } = await request(
+        "/reports" + (id ? "/" + id : ""),
+        method,
+        values,
+        token,
+      );
+      if (!active.current) return "Session ended.";
+      setReports((items) =>
+        method === "POST"
+          ? [report, ...items]
+          : method === "DELETE"
+            ? items.filter((r) => r.id !== id)
+            : items.map((r) => (r.id === id ? report : r)),
+      );
+      return "";
+    } catch (e) {
+      if (active.current && e.status === 401) setSession("login");
+      return e.message;
     }
-
-    useEffect(() => {
-        loadReports();
-    }, []);
-
-    async function saveReports(updatedReports) {
-        if (writing.current || loading || loadError) return false;
-        writing.current = true;
-        try {
-            // Update the screens only after the save succeeds.
-            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedReports));
-            setReports(updatedReports);
-            return true;
-        } catch {
-            return false;
-        } finally {
-            writing.current = false;
-        }
-    }
-
-    function addReport(values) {
-        const nextId = Math.max(0, ...reports.map((report) => Number(report.id))) + 1;
-        return saveReports([{ ...values, id: String(nextId) }, ...reports]);
-    }
-
-    function editReport(id, values) {
-        const updatedReports = reports.map((report) => report.id === id ? { ...report, ...values } : report);
-        return saveReports(updatedReports);
-    }
-
-    function deleteReport(id) {
-        return saveReports(reports.filter((report) => report.id !== id));
-    }
-
-    return (
-        <ReportsContext.Provider value={{ reports, loading, loadError, retryLoad, addReport, editReport, deleteReport }}>
-            {children}
-        </ReportsContext.Provider>
-    );
-}
-
-export function useReports() {
-    return useContext(ReportsContext);
+  }
+  return (
+    <Reports.Provider
+      value={{
+        reports,
+        loading,
+        loadError,
+        user,
+        retryLoad: () => refresh((n) => n + 1),
+        addReport: (values) => save("POST", "", values),
+        editReport: (id, values) => save("PUT", id, values),
+        deleteReport: (id) => save("DELETE", id),
+      }}
+    >
+      {children}
+    </Reports.Provider>
+  );
 }

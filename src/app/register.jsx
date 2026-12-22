@@ -1,2 +1,4 @@
-import AccountForm from "../components/AccountForm"
-export default function Register(){return <AccountForm registering />}
+import AccountForm from "../components/AccountForm";
+export default function Register() {
+  return <AccountForm registering />;
+}
