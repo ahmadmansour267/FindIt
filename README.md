@@ -1,51 +1,145 @@
-# FindIt – Campus Lost & Found
+# FindIt · Campus Lost & Found
 
-## Project 1 proposal
+Students can post lost or found items at Haigazian University, search by name and filter by status or category. All signed-in users can read reports and their contact details. Only the author can edit or delete a report.
 
-FindIt is a mobile application for Haigazian University students. Students often lose wallets, keys, headphones, and student IDs on campus. Finding them usually means asking around, checking WhatsApp groups, or contacting university staff. FindIt gives students one place to report lost or found items and search existing reports.
+[Mobile source](src/) · [Express API](backend/) · [Screenshots](screenshots/) · [Captioned walkthrough](FindIt-demo.webm)
 
-- Use a predefined demo account to log in.
-- Browse reports and search by item name. Filter by category or by lost or found status.
-- Create a report with an item name, category, status, description, campus location, and contact details.
-- Open a report, edit it, or delete it after confirmation.
-- Save reports on the device and log out from Settings.
+The submitted commit is identified by the [project-2-submission tag](https://github.com/ahmadmansour267/FindIt/commit/project-2-submission) on [main](https://github.com/ahmadmansour267/FindIt/tree/main). Run `git rev-parse project-2-submission^{commit}` in a clone to print its full SHA. The ZIP is a Git archive of this tag.
 
-The seven screens are Welcome, Login, Home, Item Details, Report Item, Edit Report, and Settings.
+## Run locally
 
-```text
-Welcome → Login → Home
-Home → Item Details → Edit Report → Item Details
-                                  → Confirm Delete → Home
-Home → Report Item → Home
-Home → Search and Filters
-Home → Settings → Log Out → Login
-```
+Use Node.js 24 with npm and a running PostgreSQL server. Commands below use PowerShell. Start both terminals at the repository root. If cloning, use `git clone --branch main https://github.com/ahmadmansour267/FindIt.git` and enter the FindIt directory.
 
-Project 1 uses React Native, Expo Router, JavaScript, Zod, mock data, and AsyncStorage. Reports are local to each installation. Sharing reports between devices is a possible future step.
+### 1. Prepare PostgreSQL and Express
 
-## Run in VS Code
+Create a dedicated empty database named `findit` using pgAdmin or `createdb -U postgres findit`. Use a database account with permission to create tables in it.
 
-In the VS Code terminal, run these commands from the project folder.
-
-```sh
+```powershell
+Set-Location backend
 npm ci
-npm run web
+Copy-Item .env.example .env
+node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-For a phone or emulator, use `npm start` and open the project with a client compatible with the class's Expo SDK 57. Use `npm run lint` and `npm run typecheck` to check the code.
+In `backend/.env`, replace the placeholders in DATABASE_URL with your PostgreSQL connection details. URL-encode special characters in the username or password. Paste the generated value into JWT_SECRET. Keep this file private. Leave PORT at 4000 and choose HOST from the table below. Copy each example only on first setup.
 
-Demo email `student@example.com` and password `password2026`.
+```powershell
+npx prisma generate
+npx prisma db push
+npm start
+```
 
-The screen files are in `src/app`. Shared inputs, buttons, filters, report cards, and the report form are in `src/components`. Mock data, Zod schemas, and the shared report state are in `src/data`.
+Prisma creates the tables from [schema.prisma](backend/prisma/schema.prisma). No seed is required. Keep this terminal open.
 
-## Class demonstration
+### 2. Connect Expo
 
-1. Open FindIt, press **Get Started**, and try logging in with an invalid email. Try a valid email with the wrong password, then sign in with the demo account.
-2. Search for **wallet**, then try **Found** with **Wallets** to show the no-results message. Clear the filters.
-3. Open **Report an Item** and try saving an empty form. Fill it out for a blue water bottle, save it, then open it from Home.
-4. Edit the item's location and save. Reload the app and sign in again to see the updated location.
-5. Open **Edit Report**, press **Delete Report**, and choose **Keep Report**. Start deletion again and confirm. Reload to check that the report stays deleted.
-6. Delete the remaining reports to show **No reports yet**. Reload and sign in again to verify the collection stays empty.
-7. Open **Settings** and press **Log Out** to return to Login.
+In the second terminal run `npm ci` and `Copy-Item .env.example .env`. Set EXPO_PUBLIC_API_URL in the root .env file. Only the public API address belongs there.
 
-The example locations come from the [Haigazian University campus directory](https://www.haigazian.edu.lb/about-haigazian/campus/). All sample reports and contact details are fictional.
+| Client | Backend HOST | EXPO_PUBLIC_API_URL |
+| --- | --- | --- |
+| Web on the same computer | 127.0.0.1 | http://127.0.0.1:4000 |
+| Android Studio emulator | 127.0.0.1 | http://10.0.2.2:4000 |
+| Physical phone on trusted Wi-Fi | 0.0.0.0 | http://192.168.1.20:4000 using your computer's actual LAN IP |
+
+For a phone, find the computer's IPv4 address with `ipconfig`. Allow the API port on your private network and keep both devices on that network. Use test data over local HTTP. Use HTTPS for any deployment. Restart Express after changing HOST. Restart Expo with `npx expo start --clear` after changing the API address.
+
+Run `npm start`. Press **w** for web or **a** with an Android emulator running. On a phone, scan the QR code with an Expo Go version compatible with SDK 57. Opening the API address followed by `/reports` in the device browser should return HTTP 401 and a login message before authentication.
+
+## Test the user journey
+
+1. Select **Get Started → Create Account**. Enter an invalid email, then register with a unique test email and a password of at least eight characters and at most 72 UTF-8 bytes. Try a wrong password before logging in successfully.
+2. Post a lost wristwatch with a location, description, category and test contact. Search for a different name to see the empty state. Clear the filters, find the watch and edit its location.
+3. Stop Express with Ctrl+C. Close the app, restart Express with `npm start` in backend, reopen the app and sign in again. Check that the edited location remains.
+4. Log out in Settings and register a second account. Open the first user's report and verify that editing is unavailable. The second account can create and manage its own reports.
+5. Return to the author account, confirm deletion and refresh. If this was the last report, the empty collection should remain empty.
+
+With Express running, open another terminal in `backend` and run `npm test`. For a custom port set `$env:PORT` in the test terminal first. The integration test creates two random test accounts, which remain in the database. It checks invalid input, duplicate email, failed login, shared reading, denied updates and deletes (403), author changes, deletion and a subsequent 404. It removes its test report on success.
+
+## Screen flow
+
+```mermaid
+flowchart TD
+  W[Welcome] --> L[Login]
+  L --> R[Register]
+  R -->|Account created| L
+  L -->|Successful login| H[Campus reports]
+  H -->|Search or filter| H
+  H --> N[Report an item]
+  N -->|Save or cancel| H
+  H --> D[Item details]
+  D -->|Back| H
+  D -->|Author only| E[Edit report]
+  E -->|Save or cancel| D
+  E -->|Confirm deletion| H
+  H --> S[Settings]
+  S -->|Back| H
+  S -->|Log out| L
+```
+
+## Database relationship
+
+```mermaid
+erDiagram
+  User ||--o{ Report : authors
+  User {
+    uuid id PK
+    string email UK
+    string passwordHash
+  }
+  Report {
+    uuid id PK
+    uuid ownerId FK
+    string name
+    string description
+    string location
+    string contact
+    string category
+    Status status
+    datetime createdAt
+    datetime updatedAt
+  }
+```
+
+One user can own zero or more reports. Every report references one user. Express assigns ownerId from the verified JWT subject. Update and delete operations check the stored owner and include both report ID and owner ID in the Prisma write.
+
+## API
+
+Send JSON request bodies. Protected routes require `Authorization: Bearer <token>`. Responses use JSON objects with the keys below. Errors have an `error` message.
+
+| Method | Path | Access | Success |
+| --- | --- | --- | --- |
+| POST | /auth/register | Public | 201 user |
+| POST | /auth/login | Public | 200 user and token |
+| GET | /reports | Signed in | 200 reports, newest first |
+| GET | /reports/:id | Signed in | 200 report |
+| POST | /reports | Signed in | 201 report |
+| PUT | /reports/:id | Author | 200 report |
+| DELETE | /reports/:id | Author | 200 deleted |
+
+Both auth routes accept email and password. Registration stores a bcrypt hash using bcryptjs. Login compares the password and returns an eight-hour JWT. Middleware verifies the signature and expiry before any report route runs.
+
+POST and PUT require the full set of fields below. Zod rejects unknown keys, including client-supplied ownership. Status is Lost or Found. Categories are Keys, Wallets, Electronics, Student IDs and Other.
+
+```json
+{
+  "name": "Silver wristwatch",
+  "status": "Lost",
+  "category": "Other",
+  "description": "Round dial with a brown leather strap.",
+  "location": "Library entrance",
+  "contact": "student@example.org"
+}
+```
+
+Invalid requests return 400, missing or invalid authentication 401, denied changes 403, missing records 404, duplicate emails 409 and unexpected server errors 500.
+
+## Verification and limitations
+
+- The walkthrough shows Expo Web in Chrome at 412 × 915 on Windows. The test environment used cached Expo 57.0.21, Expo Router 57.0.20 and Zod 4.6.2 because registry access failed. A clean install of the exact frontend lockfile versions remains unverified.
+- The integration test ran against Express and Prisma 6.19.3 with persistent embedded PostgreSQL (PGlite over a local socket). A standalone PostgreSQL installation was not tested. Android JavaScript export succeeded. Native Android and iOS execution remain unverified.
+- SessionContext holds the user and token in memory. Restarting the app requires login. ReportsContext loads the shared feed and applies successful API changes. Details use the selected item from that feed. Use **Refresh reports** to see changes made by others.
+- Registration does not verify university affiliation. Use fictional contact details for testing. The video is a silent, captioned recording of an automated walkthrough and includes output from the separate API test.
+
+## AI assistance
+
+OpenAI Codex generated and edited Project 2 frontend and backend code, tests and documentation, and automated the screenshots, walkthrough and packaging. The starting point was the supplied Project 1 application.
