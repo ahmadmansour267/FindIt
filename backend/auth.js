@@ -15,6 +15,7 @@ const credentials = z.strictObject({
 });
 router.post("/register", async (req, res) => {
   const { email, password } = credentials.parse(req.body);
+  if(await db.user.findUnique({where:{email},select:{id:true}})) return res.status(409).json({error:"Email already registered."});
   const user = await db.user.create({
     data: { email, passwordHash: await bcrypt.hash(password, 12) },
     select: { id: true, email: true },
@@ -44,3 +45,4 @@ function authenticate(req, res, next) {
   next();
 }
 module.exports = { router, authenticate };
+
